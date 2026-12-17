@@ -500,10 +500,11 @@ const Analytics = () => {
 /* ─── Shell do Admin ───────────────────────────────────────────── */
 export const AdminPanel = () => {
   const navigate = useNavigate();
-  const [section, setSection] = useState('posts');   // posts | docs | analytics
+  const [section, setSection] = useState('posts');   // posts | docs | leads | analytics
   const [view, setView]       = useState('list');     // list | new | edit
   const [posts, setPosts]     = useState([]);
   const [docs, setDocs]       = useState([]);
+  const [leads, setLeads]     = useState([]);
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [uploadedUrl, setUploadedUrl] = useState('');
@@ -522,9 +523,35 @@ export const AdminPanel = () => {
     setLoading(false);
   };
 
+  const loadLeads = async () => {
+    setLoading(true);
+    const data = await api.getLeads();
+    setLeads(Array.isArray(data) ? data : []);
+    setLoading(false);
+  };
+
+  const exportLeads = () => {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const head = ['Data', 'Nome', 'Empresa', 'E-mail', 'Telefone', 'Origem'];
+    const lines = leads.map(l => [l.created_at, l.nome, l.empresa, l.email, l.telefone, l.origem].map(esc).join(';'));
+    const csv = '\uFEFF' + [head.map(esc).join(';'), ...lines].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `contatos-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const handleDeleteLead = async (id, nome) => {
+    if (!confirm(`Excluir o contato de "${nome}"?`)) return;
+    await api.deleteLead(id);
+    loadLeads();
+  };
+
   useEffect(() => {
     if (section === 'posts') loadPosts();
-    else loadDocs();
+    else if (section === 'leads') loadLeads();
+    else if (section === 'docs') loadDocs();
     setView('list');
   }, [section]);
 
@@ -564,6 +591,7 @@ export const AdminPanel = () => {
           {[
             { id: 'posts',     label: '📝  Artigos do blog' },
             { id: 'docs',      label: '📁  Apresentações & Ebooks' },
+            { id: 'leads',     label: '👥  Contatos captados' },
             { id: 'analytics', label: '📊  Visitas ao site' },
           ].map(s => (
             <button key={s.id} onClick={() => setSection(s.id)}
@@ -623,6 +651,47 @@ export const AdminPanel = () => {
                 <DocList docs={docs} onDelete={handleDeleteDoc} />
               </div>
             )}
+          </>
+        )}
+
+        {/* ── LEADS ── */}
+        {section === 'leads' && (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
+              <div>
+                <h1 style={{ margin: 0, color: 'var(--pac-navy)', fontSize: 26 }}>Contatos captados</h1>
+                <p style={{ margin: '4px 0 0', color: '#666', fontSize: 13 }}>
+                  Quem preencheu o formulário em <strong>/material</strong>. Para identificar o material, use <code>/material?origem=nome-do-ebook</code>.
+                </p>
+              </div>
+              <button onClick={exportLeads} disabled={!leads.length} style={btnNavy}>↓ Exportar CSV</button>
+            </div>
+            <div style={card}>
+              {loading ? <p>Carregando…</p> : leads.length === 0 ? (
+                <p style={{ color: '#888', textAlign: 'center', padding: 24 }}>Nenhum contato ainda.</p>
+              ) : (
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ borderBottom: '2px solid var(--pac-navy)', textAlign: 'left' }}>
+                      {['Data', 'Nome', 'Empresa', 'E-mail', 'Telefone', 'Origem', ''].map(h => <th key={h} style={th}>{h}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {leads.map(l => (
+                      <tr key={l.id} style={{ borderBottom: '1px solid rgba(13,13,107,.08)' }}>
+                        <td style={{ ...td, whiteSpace: 'nowrap', color: '#666' }}>{new Date(l.created_at.replace(' ', 'T')).toLocaleDateString('pt-BR')}</td>
+                        <td style={{ ...td, fontWeight: 600, color: 'var(--pac-navy)' }}>{l.nome}</td>
+                        <td style={td}>{l.empresa || '—'}</td>
+                        <td style={td}><a href={`mailto:${l.email}`} style={{ color: 'var(--pac-navy)' }}>{l.email}</a></td>
+                        <td style={{ ...td, whiteSpace: 'nowrap' }}>{l.telefone || '—'}</td>
+                        <td style={td}>{l.origem ? <span style={tagStyle}>{l.origem}</span> : '—'}</td>
+                        <td style={td}><button onClick={() => handleDeleteLead(l.id, l.nome)} style={{ ...btnSmall, color: '#c00', borderColor: 'rgba(200,0,0,.25)' }}>Excluir</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </>
         )}
 

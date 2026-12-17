@@ -68,6 +68,20 @@ export const api = {
       headers: authHeaders(),
     }).then(r => r.json()),
 
+  // ── Leads (formulário de captação) ──────────────────────────
+  sendLead: (data) =>
+    fetch(`${BASE}/leads.php`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }).then(async r => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) })),
+
+  getLeads: () =>
+    fetch(`${BASE}/leads.php`, { headers: authHeaders() }).then(r => r.json()),
+
+  deleteLead: (id) =>
+    fetch(`${BASE}/leads.php?id=${id}`, { method: 'DELETE', headers: authHeaders() }).then(r => r.json()),
+
   // ── Analytics ───────────────────────────────────────────────
   getAnalytics: () =>
     fetch(`${BASE}/analytics.php`, { headers: authHeaders() }).then(r => r.json()),

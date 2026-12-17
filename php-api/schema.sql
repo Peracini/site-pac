@@ -42,3 +42,15 @@ CREATE TABLE IF NOT EXISTS `documents` (
   `descricao`   TEXT,
   `created_at`  TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `leads` (
+  `id`         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `nome`       VARCHAR(200) NOT NULL,
+  `empresa`    VARCHAR(200) NOT NULL DEFAULT '',
+  `email`      VARCHAR(200) NOT NULL,
+  `telefone`   VARCHAR(40)  NOT NULL DEFAULT '',
+  `origem`     VARCHAR(200) NOT NULL DEFAULT '',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_email` (`email`),
+  INDEX `idx_date`  (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
