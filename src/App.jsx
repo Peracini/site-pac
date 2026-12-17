@@ -9,6 +9,8 @@ import { Stats, People, Process, Diferenciais, Testimonials, StatementStrip } fr
 import { CtaStrip, Footer } from './components/Footer';
 import { BlogPreview, BlogGrid, PostDetail } from './components/Blog';
 import ContactPanel from './components/ContactPanel';
+import { MaterialPage } from './components/LeadForm';
+import DocPage from './components/DocPage';
 
 /* ─── Páginas ─────────────────────────────────────────────── */
 
@@ -226,6 +228,8 @@ const Shell = () => {
         <Route path="/equipe" element={<TeamPage />} />
         <Route path="/blog" element={<InsightsPage />} />
         <Route path="/blog/:slug" element={<PostPage />} />
+        <Route path="/material" element={<MaterialPage />} />
+        <Route path="/d/:slug" element={<DocPage />} />
         <Route path="/sobre" element={<About openContact={openContact} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
