@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
+import { inputStyle, btnNavy, btnGhost, btnSmall, errorBox, th, td, tagStyle, Field, slugify } from './adminUi';
+import DocsModule from './DocsModule';
+import TeamModule, { ChangePassword } from './TeamModule';
 
 const CATEGORIES = ['Societário', 'M&A', 'Trabalhista', 'Contratos', 'Família & Sucessões', 'Tributário', 'Digital'];
 
-const slugify = (str) =>
-  str.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-');
 
 /* ─── Tela de Login ────────────────────────────────────────────── */
 export const AdminLogin = ({ onLogin }) => {
@@ -202,141 +202,6 @@ const PostList = ({ posts, onEdit, onDelete }) => {
   );
 };
 
-/* ─── Módulo de Apresentações & Ebooks ────────────────────────── */
-const DocUploader = ({ onSave, onCancel }) => {
-  const [form, setForm] = useState({ titulo: '', slug: '', descricao: '' });
-  const [file, setFile] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-
-  const handleTitulo = (v) => {
-    set('titulo', v);
-    set('slug', slugify(v));
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!file) { setError('Selecione um arquivo HTML ou PDF'); return; }
-    setSaving(true); setError('');
-    const fd = new FormData();
-    fd.append('arquivo', file);
-    fd.append('titulo', form.titulo);
-    fd.append('slug', form.slug);
-    fd.append('descricao', form.descricao);
-    const res = await api.uploadDoc(fd);
-    setSaving(false);
-    if (res.error) { setError(res.error); return; }
-    onSave(res.url);
-  };
-
-  return (
-    <form onSubmit={submit}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
-        <h2 style={{ margin: 0, color: 'var(--pac-navy)' }}>Novo documento</h2>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" onClick={onCancel} style={btnGhost}>Cancelar</button>
-          <button type="submit" disabled={saving} style={btnNavy}>{saving ? 'Enviando...' : 'Fazer upload'}</button>
-        </div>
-      </div>
-      {error && <div style={errorBox}>{error}</div>}
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-        <Field label="Título">
-          <input style={inputStyle} required value={form.titulo} onChange={e => handleTitulo(e.target.value)} placeholder="Ex: Apresentação PAC 2026" />
-        </Field>
-        <Field label="Slug (aparece na URL)">
-          <input style={inputStyle} required value={form.slug} onChange={e => set('slug', e.target.value)} placeholder="apresentacao-pac-2026" />
-        </Field>
-      </div>
-
-      <Field label="Descrição (opcional)" style={{ marginBottom: 16 }}>
-        <input style={inputStyle} value={form.descricao} onChange={e => set('descricao', e.target.value)} placeholder="Breve descrição do documento" />
-      </Field>
-
-      <Field label="Arquivo (HTML ou PDF)">
-        <div style={{ border: '2px dashed rgba(13,13,107,.2)', borderRadius: 6, padding: 32, textAlign: 'center', background: file ? 'rgba(200,255,0,.06)' : '#fafafa', cursor: 'pointer' }}
-          onClick={() => document.getElementById('file-input').click()}>
-          <input id="file-input" type="file" accept=".html,.htm,.pdf" style={{ display: 'none' }}
-            onChange={e => setFile(e.target.files[0])} />
-          {file ? (
-            <div>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>{file.name.endsWith('.pdf') ? '📄' : '🌐'}</div>
-              <div style={{ fontWeight: 700, color: 'var(--pac-navy)' }}>{file.name}</div>
-              <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>{(file.size / 1024).toFixed(0)} KB · clique para trocar</div>
-            </div>
-          ) : (
-            <div>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>📁</div>
-              <div style={{ color: '#666' }}>Clique para selecionar um arquivo</div>
-              <div style={{ fontSize: 12, color: '#aaa', marginTop: 4 }}>HTML ou PDF</div>
-            </div>
-          )}
-        </div>
-      </Field>
-    </form>
-  );
-};
-
-const DocList = ({ docs, onDelete }) => {
-  const [copied, setCopied] = useState('');
-
-  const copy = (url) => {
-    const full = window.location.origin + url;
-    navigator.clipboard.writeText(full);
-    setCopied(url);
-    setTimeout(() => setCopied(''), 2000);
-  };
-
-  if (!docs.length) return <p style={{ opacity: .5, marginTop: 24 }}>Nenhum documento enviado ainda.</p>;
-
-  return (
-    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-      <thead>
-        <tr style={{ borderBottom: '2px solid var(--pac-navy)', textAlign: 'left' }}>
-          <th style={th}>Título</th>
-          <th style={th}>Tipo</th>
-          <th style={th}>URL pública</th>
-          <th style={th}>Data</th>
-          <th style={th}></th>
-        </tr>
-      </thead>
-      <tbody>
-        {docs.map(d => {
-          const url = '/docs/' + d.filename;
-          return (
-            <tr key={d.id} style={{ borderBottom: '1px solid #eee' }}>
-              <td style={td}>
-                <span style={{ fontWeight: 600, color: 'var(--pac-navy)' }}>{d.titulo}</span>
-                {d.descricao && <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>{d.descricao}</div>}
-              </td>
-              <td style={td}>
-                <span style={tagStyle}>{d.tipo === 'pdf' ? '📄 PDF' : '🌐 HTML'}</span>
-              </td>
-              <td style={td}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <a href={url} target="_blank" rel="noopener noreferrer"
-                    style={{ fontSize: 12, color: 'var(--pac-navy)', textDecoration: 'underline' }}>
-                    {url}
-                  </a>
-                  <button onClick={() => copy(url)} style={{ ...btnSmall, fontSize: 11, padding: '3px 8px' }}>
-                    {copied === url ? '✅ Copiado' : 'Copiar link'}
-                  </button>
-                </div>
-              </td>
-              <td style={td}>{d.created_at?.split(' ')[0]}</td>
-              <td style={{ ...td, textAlign: 'right' }}>
-                <button onClick={() => onDelete(d.id, d.titulo)} style={{ ...btnSmall, color: '#c00' }}>Excluir</button>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-};
-
 /* ─── Dashboard de Analytics ───────────────────────────────────── */
 const Analytics = () => {
   const [data, setData]       = useState(null);
@@ -498,28 +363,20 @@ const Analytics = () => {
 };
 
 /* ─── Shell do Admin ───────────────────────────────────────────── */
-export const AdminPanel = () => {
+export const AdminPanel = ({ user }) => {
   const navigate = useNavigate();
-  const [section, setSection] = useState('posts');   // posts | docs | leads | analytics
+  const isAdmin = user?.role === 'admin';
+  const [section, setSection] = useState('posts');   // posts | docs | leads | team | analytics
   const [view, setView]       = useState('list');     // list | new | edit
   const [posts, setPosts]     = useState([]);
-  const [docs, setDocs]       = useState([]);
   const [leads, setLeads]     = useState([]);
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [uploadedUrl, setUploadedUrl] = useState('');
 
   const loadPosts = async () => {
     setLoading(true);
     const data = await api.adminGetPosts();
     setPosts(Array.isArray(data) ? data : []);
-    setLoading(false);
-  };
-
-  const loadDocs = async () => {
-    setLoading(true);
-    const data = await api.getDocs();
-    setDocs(Array.isArray(data) ? data : []);
     setLoading(false);
   };
 
@@ -551,7 +408,6 @@ export const AdminPanel = () => {
   useEffect(() => {
     if (section === 'posts') loadPosts();
     else if (section === 'leads') loadLeads();
-    else if (section === 'docs') loadDocs();
     setView('list');
   }, [section]);
 
@@ -561,12 +417,6 @@ export const AdminPanel = () => {
     if (!confirm(`Excluir "${slug}"? Esta ação não pode ser desfeita.`)) return;
     await api.deletePost(slug);
     loadPosts();
-  };
-
-  const handleDeleteDoc = async (id, titulo) => {
-    if (!confirm(`Excluir "${titulo}"? O arquivo também será removido do servidor.`)) return;
-    await api.deleteDoc(id);
-    loadDocs();
   };
 
   const card = { background: '#fff', borderRadius: 8, padding: '24px 28px', boxShadow: '0 2px 12px rgba(13,13,107,.06)' };
@@ -580,6 +430,8 @@ export const AdminPanel = () => {
           <span style={{ color: 'rgba(255,255,255,.6)', fontSize: 13 }}>Painel de conteúdo</span>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <span style={{ color: 'rgba(255,255,255,.75)', fontSize: 13 }}>{user?.nome || user?.email}</span>
+          <ChangePassword />
           <a href="/" style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, textDecoration: 'none' }}>← Ver site</a>
           <button onClick={logout} style={{ background: 'transparent', border: '1px solid rgba(255,255,255,.3)', color: '#fff', padding: '6px 14px', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}>Sair</button>
         </div>
@@ -593,6 +445,7 @@ export const AdminPanel = () => {
             { id: 'docs',      label: '📁  Apresentações & Ebooks' },
             { id: 'leads',     label: '👥  Contatos captados' },
             { id: 'analytics', label: '📊  Visitas ao site' },
+            ...(isAdmin ? [{ id: 'team', label: '🔑  Equipe' }] : []),
           ].map(s => (
             <button key={s.id} onClick={() => setSection(s.id)}
               style={{ background: 'transparent', border: 'none', borderBottom: section === s.id ? '3px solid var(--pac-navy)' : '3px solid transparent',
@@ -637,22 +490,10 @@ export const AdminPanel = () => {
         )}
 
         {/* ── DOCUMENTOS ── */}
-        {section === 'docs' && view === 'list' && (
-          <>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
-              <div>
-                <h1 style={{ margin: 0, color: 'var(--pac-navy)', fontSize: 26 }}>Apresentações & Ebooks</h1>
-                <p style={{ margin: '4px 0 0', color: '#666', fontSize: 13 }}>{docs.length} documento(s) enviado(s)</p>
-              </div>
-              <button onClick={() => { setUploadedUrl(''); setView('new'); }} style={btnNavy}>+ Enviar documento</button>
-            </div>
-            {loading ? <p>Carregando...</p> : (
-              <div style={card}>
-                <DocList docs={docs} onDelete={handleDeleteDoc} />
-              </div>
-            )}
-          </>
-        )}
+        {section === 'docs' && <DocsModule />}
+
+        {/* ── EQUIPE (só administrador) ── */}
+        {section === 'team' && isAdmin && <TeamModule me={user} />}
 
         {/* ── LEADS ── */}
         {section === 'leads' && (
@@ -709,34 +550,6 @@ export const AdminPanel = () => {
           </>
         )}
 
-        {section === 'docs' && view === 'new' && (
-          <div style={{ ...card, padding: '32px 36px' }}>
-            {!uploadedUrl ? (
-              <DocUploader
-                onSave={(url) => { setUploadedUrl(url); loadDocs(); }}
-                onCancel={() => setView('list')} />
-            ) : (
-              <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-                <h2 style={{ color: 'var(--pac-navy)', margin: '0 0 12px' }}>Upload concluído!</h2>
-                <p style={{ color: '#666', marginBottom: 24 }}>Seu documento está disponível em:</p>
-                <div style={{ background: 'var(--pac-off-white)', padding: '14px 20px', borderRadius: 6, fontFamily: 'monospace', fontSize: 14, marginBottom: 24 }}>
-                  {window.location.origin + uploadedUrl}
-                </div>
-                <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-                  <button onClick={() => navigator.clipboard.writeText(window.location.origin + uploadedUrl)} style={btnNavy}>
-                    Copiar link
-                  </button>
-                  <a href={uploadedUrl} target="_blank" rel="noopener noreferrer" style={{ ...btnGhost, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>
-                    Abrir documento ↗
-                  </a>
-                  <button onClick={() => setView('list')} style={btnGhost}>Voltar à lista</button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
       </div>
     </div>
   );
@@ -745,36 +558,18 @@ export const AdminPanel = () => {
 /* ─── Guard de autenticação ────────────────────────────────────── */
 export const AdminRoute = () => {
   const [state, setState] = useState('checking'); // checking | auth | unauth
-  const navigate = useNavigate();
+  const [user, setUser]   = useState(null);
 
-  useEffect(() => {
-    const token = localStorage.getItem('pac_token');
-    if (!token) { setState('unauth'); return; }
-    api.verifyToken().then(res => setState(res.valid ? 'auth' : 'unauth'));
-  }, []);
+  const check = () => {
+    if (!localStorage.getItem('pac_token')) { setState('unauth'); return; }
+    api.verifyToken()
+      .then(res => { if (res.valid) { setUser(res); setState('auth'); } else setState('unauth'); })
+      .catch(() => setState('unauth'));
+  };
+
+  useEffect(check, []);
 
   if (state === 'checking') return <div style={{ padding: 80, textAlign: 'center', color: '#888' }}>Verificando...</div>;
-  if (state === 'unauth')   return <AdminLogin onLogin={() => setState('auth')} />;
-  return <AdminPanel />;
+  if (state === 'unauth')   return <AdminLogin onLogin={check} />;
+  return <AdminPanel user={user} />;
 };
-
-/* ─── Estilos inline ───────────────────────────────────────────── */
-const inputStyle = {
-  fontFamily: 'inherit', fontSize: 14, padding: '11px 14px',
-  border: '1px solid rgba(13,13,107,.2)', borderRadius: 4,
-  color: '#000', outline: 'none', width: '100%', boxSizing: 'border-box',
-  background: '#fff',
-};
-const btnNavy  = { background: 'var(--pac-navy)', color: '#fff', border: 0, padding: '11px 22px', borderRadius: 4, fontWeight: 700, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit' };
-const btnGhost = { background: 'transparent', color: 'var(--pac-navy)', border: '1px solid rgba(13,13,107,.3)', padding: '11px 22px', borderRadius: 4, fontWeight: 600, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit' };
-const btnSmall = { background: 'transparent', border: '1px solid rgba(13,13,107,.2)', color: 'var(--pac-navy)', padding: '5px 12px', borderRadius: 4, cursor: 'pointer', fontSize: 12 };
-const errorBox = { background: '#fee', border: '1px solid #fcc', padding: '10px 14px', borderRadius: 4, fontSize: 13, marginBottom: 16, color: '#c00' };
-const th       = { padding: '10px 12px', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--pac-navy)', opacity: .7 };
-const td       = { padding: '12px 12px', verticalAlign: 'middle' };
-const tagStyle = { background: 'var(--pac-off-white)', color: 'var(--pac-navy)', padding: '3px 8px', borderRadius: 3, fontSize: 11, fontWeight: 700, textTransform: 'uppercase' };
-const Field    = ({ label, children, style }) => (
-  <div style={style}>
-    <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--pac-navy)', marginBottom: 6, opacity: .7 }}>{label}</label>
-    {children}
-  </div>
-);

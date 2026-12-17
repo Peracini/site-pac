@@ -13,7 +13,7 @@ const maskPhone = (v) => {
 /* Formulário de captação. Uso:
    <LeadForm origem="ebook-acordo-de-socios" />
    Na página /material, o parâmetro ?origem=nome-do-material é gravado junto. */
-export const LeadForm = ({ origem = '', onDone }) => {
+export const LeadForm = ({ origem = '', onDone, silent = false }) => {
   const [f, setF] = useState({ nome: '', empresa: '', email: '', telefone: '', website: '' });
   const [status, setStatus] = useState('idle'); // idle | sending | done
   const [error, setError] = useState('');
@@ -27,7 +27,7 @@ export const LeadForm = ({ origem = '', onDone }) => {
       const r = await api.sendLead({ ...f, origem });
       if (!r.ok) throw new Error(r.error || 'Erro ao enviar.');
       setStatus('done');
-      onDone?.();
+      onDone?.(r);
     } catch (err) {
       setError(err.message || 'Erro ao enviar. Tente novamente.');
       setStatus('idle');
@@ -35,6 +35,7 @@ export const LeadForm = ({ origem = '', onDone }) => {
   };
 
   if (status === 'done') {
+    if (silent) return null;
     return (
       <div className="lead-done">
         <div className="lead-done-check">✓</div>

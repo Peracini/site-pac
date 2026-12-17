@@ -4,21 +4,6 @@ cors();
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// Cria a tabela sozinha na primeira vez (não precisa rodar o schema.sql de novo)
-function ensure_table(): void {
-    db()->exec("CREATE TABLE IF NOT EXISTS `leads` (
-      `id`         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-      `nome`       VARCHAR(200) NOT NULL,
-      `empresa`    VARCHAR(200) NOT NULL DEFAULT '',
-      `email`      VARCHAR(200) NOT NULL,
-      `telefone`   VARCHAR(40)  NOT NULL DEFAULT '',
-      `origem`     VARCHAR(200) NOT NULL DEFAULT '',
-      `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      INDEX `idx_email` (`email`),
-      INDEX `idx_date`  (`created_at`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-}
-
 // ── POST público: recebe o formulário ───────────────────────────
 if ($method === 'POST') {
     $b = json_decode(file_get_contents('php://input'), true) ?? [];
@@ -38,10 +23,18 @@ if ($method === 'POST') {
         json_out(['error' => 'Telefone inválido. Informe com DDD ou deixe em branco.'], 422);
 
     try {
-        ensure_table();
+        ensure_schema();
         $st = db()->prepare('INSERT INTO leads (nome, empresa, email, telefone, origem) VALUES (?,?,?,?,?)');
         $st->execute([$nome, $empresa, $email, $telefone, $origem]);
-        json_out(['ok' => true], 201);
+
+        // Se o cadastro veio de um documento, devolve o token que libera o arquivo
+        $out = ['ok' => true];
+        if ($origem !== '') {
+            $d = db()->prepare('SELECT slug FROM documents WHERE slug = ?');
+            $d->execute([$origem]);
+            if ($d->fetch()) $out['token'] = unlock_token($origem);
+        }
+        json_out($out, 201);
     } catch (Exception $e) {
         json_out(['error' => 'Não foi possível salvar agora. Tente novamente.'], 500);
     }
@@ -50,7 +43,7 @@ if ($method === 'POST') {
 // ── GET (admin): lista ou exporta CSV ───────────────────────────
 if ($method === 'GET') {
     requireAuth();
-    ensure_table();
+    ensure_schema();
     $rows = db()->query('SELECT * FROM leads ORDER BY created_at DESC')->fetchAll();
     json_out($rows);
 }
